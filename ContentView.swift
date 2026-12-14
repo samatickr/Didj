@@ -1,5 +1,6 @@
 
 import SwiftUI
+import UIKit
 
 struct ContentView: View {
     @State private var running = false
@@ -34,9 +35,12 @@ struct ContentView: View {
                 VStack(spacing: 25) {
                     HStack {
                         Image(systemName: "sparkles")
+
                         Text("SamOverlay")
                             .font(.title2.bold())
+
                         Spacer()
+
                         Circle()
                             .fill(running ? .green : .gray)
                             .frame(width: 9, height: 9)
@@ -70,7 +74,9 @@ struct ContentView: View {
                                             ? Color.blue.opacity(0.8)
                                             : Color.white.opacity(0.1)
                                         )
-                                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                                        .clipShape(
+                                            RoundedRectangle(cornerRadius: 12)
+                                        )
                                 }
                             }
                         }
@@ -79,7 +85,9 @@ struct ContentView: View {
                     VStack(spacing: 12) {
                         HStack {
                             Text("Скорость")
+
                             Spacer()
+
                             Text("\(speed, specifier: "%.1f")x")
                         }
                         .foregroundStyle(.white)
@@ -99,7 +107,12 @@ struct ContentView: View {
                     } label: {
                         HStack {
                             Image(systemName: running ? "stop.fill" : "play.fill")
-                            Text(running ? "Остановить" : "Запустить DVD")
+
+                            Text(
+                                running
+                                ? "Остановить"
+                                : "Запустить DVD"
+                            )
                         }
                         .font(.headline)
                         .foregroundStyle(.white)
@@ -164,9 +177,12 @@ struct ContentView: View {
     private func moveIcon() {
         guard let scene = UIApplication.shared.connectedScenes
             .compactMap({ $0 as? UIWindowScene })
-            .first else { return }
+            .first else {
+                return
+            }
 
         let bounds = scene.screen.bounds
+
         let width = bounds.width
         let height = bounds.height
 
@@ -186,5 +202,16 @@ struct ContentView: View {
         }
 
         position = CGPoint(x: x, y: y)
+    }
+}
+
+// MARK: - Application Entry Point
+
+@main
+struct SamOverlayApp: App {
+    var body: some Scene {
+        WindowGroup {
+            ContentView()
+        }
     }
 }
