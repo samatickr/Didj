@@ -3,20 +3,24 @@ name: SamOverlay
 
 options:
   bundleIdPrefix: com.samoverlay
+  deploymentTarget:
+    iOS: "17.0"
 
 targets:
   SamOverlay:
     type: application
     platform: iOS
-    deploymentTarget: "17.0"
 
     sources:
-      - ContentView.swift
+      - path: ContentView.swift
 
     settings:
       base:
+        PRODUCT_NAME: SamOverlay
         PRODUCT_BUNDLE_IDENTIFIER: com.samoverlay.app
+        EXECUTABLE_NAME: SamOverlay
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        SKIP_INSTALL: NO
