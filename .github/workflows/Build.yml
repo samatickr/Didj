@@ -19,31 +19,66 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install XcodeGen
+      - name: Download XcodeGen
         run: |
-          if ! command -v xcodegen >/dev/null 2>&1; then
-            brew install xcodegen
+          set -euo pipefail
+
+          VERSION="2.49.0"
+          mkdir -p "$RUNNER_TEMP/xcodegen-unpacked"
+          mkdir -p "$RUNNER_TEMP/xcodegen-bin"
+
+          curl -fL --retry 3 \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/${VERSION}/xcodegen.zip" \
+            -o "$RUNNER_TEMP/xcodegen.zip"
+
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" \
+            -d "$RUNNER_TEMP/xcodegen-unpacked"
+
+          BINARY="$(find "$RUNNER_TEMP/xcodegen-unpacked" \
+            -type f -name xcodegen -print -quit)"
+
+          if [ -z "$BINARY" ]; then
+            echo "XcodeGen binary not found!"
+            exit 1
           fi
+
+          chmod +x "$BINARY"
+          cp "$BINARY" "$RUNNER_TEMP/xcodegen-bin/xcodegen"
+
+          echo "$RUNNER_TEMP/xcodegen-bin" >> "$GITHUB_PATH"
+
+          xcodegen --version
 
       - name: Generate project
         run: xcodegen generate
 
       - name: Build IPA
         run: |
+          set -euo pipefail
+
           xcodebuild \
             -project SamOverlay.xcodeproj \
             -scheme SamOverlay \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build \
+            -jobs 4 \
             CODE_SIGNING_ALLOWED=NO \
             build
 
       - name: Package IPA
         run: |
+          set -euo pipefail
+
           mkdir -p Payload
-          cp -R build/Build/Products/Release-iphoneos/SamOverlay.app Payload/
-          ditto -c -k --sequesterRsrc --keepParent Payload SamOverlay.zip
+
+          cp -R \
+            build/Build/Products/Release-iphoneos/SamOverlay.app \
+            Payload/
+
+          ditto -c -k --sequesterRsrc --keepParent \
+            Payload SamOverlay.zip
+
           mv SamOverlay.zip SamOverlay.ipa
 
       - name: Upload IPA
