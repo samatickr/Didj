@@ -15,7 +15,7 @@ jobs:
   build:
     name: Fast SamOverlay Build
     runs-on: macos-15-intel
-    timeout-minutes: 20
+    timeout-minutes: 30
 
     steps:
       - name: Checkout
@@ -44,42 +44,100 @@ jobs:
           BINARY="$(find "$RUNNER_TEMP/xcodegen-unpacked" \
             -type f -name xcodegen -print -quit)"
 
-          test -n "$BINARY"
+          if [ -z "$BINARY" ]; then
+            echo "XcodeGen binary not found!"
+            exit 1
+          fi
 
           install -m 755 "$BINARY" "$DIR/xcodegen"
 
           echo "$DIR" >> "$GITHUB_PATH"
           "$DIR/xcodegen" --version
 
-      - name: Generate project
-        run: xcodegen generate
-
-      - name: Build IPA
+      - name: Find project.yml
+        shell: bash
         run: |
           set -euo pipefail
 
+          echo "Repository contents:"
+          ls -la
+
+          SPEC="$(find . \
+            -type f \
+            -name project.yml \
+            -not -path '*/.git/*' \
+            -print -quit)"
+
+          if [ -z "$SPEC" ]; then
+            echo "ERROR: project.yml not found!"
+            echo "Upload project.yml to your GitHub repository."
+            exit 1
+          fi
+
+          SPEC_DIR="$(dirname "$SPEC")"
+
+          echo "Found specification: $SPEC"
+          echo "SPEC_DIR=$SPEC_DIR" >> "$GITHUB_ENV"
+
+      - name: Generate project
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          cd "$SPEC_DIR"
+          xcodegen generate
+
+          echo "Generated project:"
+          ls -la
+
+      - name: Build IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          cd "$SPEC_DIR"
+
+          PROJECT="$(find . -maxdepth 1 \
+            -name '*.xcodeproj' -print -quit)"
+
+          if [ -z "$PROJECT" ]; then
+            echo "ERROR: Xcode project not generated!"
+            exit 1
+          fi
+
+          PROJECT_NAME="$(basename "$PROJECT" .xcodeproj)"
+
           xcodebuild \
-            -project SamOverlay.xcodeproj \
-            -scheme SamOverlay \
+            -project "$PROJECT" \
+            -scheme "$PROJECT_NAME" \
             -configuration Release \
             -sdk iphoneos \
-            -derivedDataPath build \
+            -derivedDataPath "$RUNNER_TEMP/build" \
             -jobs 4 \
-            -parallelizeTargets \
             -skipPackageUpdates \
-            -disableAutomaticPackageResolution \
             CODE_SIGNING_ALLOWED=NO \
             build
 
+          echo "PROJECT_DIR=$PWD" >> "$GITHUB_ENV"
+          echo "PROJECT_NAME=$PROJECT_NAME" >> "$GITHUB_ENV"
+
       - name: Package IPA
+        shell: bash
         run: |
           set -euo pipefail
 
-          mkdir -p Payload
+          APP="$RUNNER_TEMP/build/Build/Products/Release-iphoneos/$PROJECT_NAME.app"
 
-          cp -R \
-            build/Build/Products/Release-iphoneos/SamOverlay.app \
-            Payload/
+          if [ ! -d "$APP" ]; then
+            echo "ERROR: App not found: $APP"
+            exit 1
+          fi
+
+          mkdir -p "$RUNNER_TEMP/Payload"
+
+          cp -R "$APP" "$RUNNER_TEMP/Payload/"
+
+          cd "$RUNNER_TEMP"
 
           ditto -c -k --sequesterRsrc --keepParent \
             Payload SamOverlay.zip
@@ -90,6 +148,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: SamOverlay-IPA
-          path: SamOverlay.ipa
+          path: ${{ runner.temp }}/SamOverlay.ipa
           compression-level: 0
           retention-days: 3
