@@ -13,11 +13,16 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-15
+    name: Fast SamOverlay Build
+    runs-on: macos-15-intel
+    timeout-minutes: 20
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          persist-credentials: false
 
       - name: Download XcodeGen
         shell: bash
@@ -27,10 +32,9 @@ jobs:
           VERSION="2.49.0"
           DIR="$RUNNER_TEMP/xcodegen-bin"
 
-          mkdir -p "$DIR"
-          mkdir -p "$RUNNER_TEMP/xcodegen-unpacked"
+          mkdir -p "$DIR" "$RUNNER_TEMP/xcodegen-unpacked"
 
-          curl -fL --retry 3 \
+          curl -fsSL --retry 3 \
             "https://github.com/yonaskolb/XcodeGen/releases/download/${VERSION}/xcodegen.zip" \
             -o "$RUNNER_TEMP/xcodegen.zip"
 
@@ -40,17 +44,11 @@ jobs:
           BINARY="$(find "$RUNNER_TEMP/xcodegen-unpacked" \
             -type f -name xcodegen -print -quit)"
 
-          if [ -z "$BINARY" ]; then
-            echo "ERROR: XcodeGen binary not found"
-            find "$RUNNER_TEMP/xcodegen-unpacked" -maxdepth 3 -print
-            exit 1
-          fi
+          test -n "$BINARY"
 
-          cp "$BINARY" "$DIR/xcodegen"
-          chmod +x "$DIR/xcodegen"
+          install -m 755 "$BINARY" "$DIR/xcodegen"
 
           echo "$DIR" >> "$GITHUB_PATH"
-
           "$DIR/xcodegen" --version
 
       - name: Generate project
@@ -67,6 +65,9 @@ jobs:
             -sdk iphoneos \
             -derivedDataPath build \
             -jobs 4 \
+            -parallelizeTargets \
+            -skipPackageUpdates \
+            -disableAutomaticPackageResolution \
             CODE_SIGNING_ALLOWED=NO \
             build
 
