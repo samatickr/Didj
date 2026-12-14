@@ -14,13 +14,34 @@ targets:
     sources:
       - path: ContentView.swift
 
+    dependencies:
+      - target: SamDVDWidget
+        embed: true
+
     settings:
       base:
         PRODUCT_NAME: SamOverlay
         PRODUCT_BUNDLE_IDENTIFIER: com.samoverlay.app
-        EXECUTABLE_NAME: SamOverlay
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         SKIP_INSTALL: NO
+
+  SamDVDWidget:
+    type: app-extension
+    platform: iOS
+
+    sources:
+      - path: DVDWidget.swift
+
+    settings:
+      base:
+        PRODUCT_NAME: SamDVDWidget
+        PRODUCT_BUNDLE_IDENTIFIER: com.samoverlay.app.widget
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier: com.apple.widgetkit-extension
