@@ -20,34 +20,38 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Download XcodeGen
+        shell: bash
         run: |
           set -euo pipefail
 
           VERSION="2.49.0"
+          DIR="$RUNNER_TEMP/xcodegen-bin"
+
+          mkdir -p "$DIR"
           mkdir -p "$RUNNER_TEMP/xcodegen-unpacked"
-          mkdir -p "$RUNNER_TEMP/xcodegen-bin"
 
           curl -fL --retry 3 \
             "https://github.com/yonaskolb/XcodeGen/releases/download/${VERSION}/xcodegen.zip" \
             -o "$RUNNER_TEMP/xcodegen.zip"
 
-          unzip -q "$RUNNER_TEMP/xcodegen.zip" \
+          unzip -oq "$RUNNER_TEMP/xcodegen.zip" \
             -d "$RUNNER_TEMP/xcodegen-unpacked"
 
           BINARY="$(find "$RUNNER_TEMP/xcodegen-unpacked" \
             -type f -name xcodegen -print -quit)"
 
           if [ -z "$BINARY" ]; then
-            echo "XcodeGen binary not found!"
+            echo "ERROR: XcodeGen binary not found"
+            find "$RUNNER_TEMP/xcodegen-unpacked" -maxdepth 3 -print
             exit 1
           fi
 
-          chmod +x "$BINARY"
-          cp "$BINARY" "$RUNNER_TEMP/xcodegen-bin/xcodegen"
+          cp "$BINARY" "$DIR/xcodegen"
+          chmod +x "$DIR/xcodegen"
 
-          echo "$RUNNER_TEMP/xcodegen-bin" >> "$GITHUB_PATH"
+          echo "$DIR" >> "$GITHUB_PATH"
 
-          xcodegen --version
+          "$DIR/xcodegen" --version
 
       - name: Generate project
         run: xcodegen generate
