@@ -4,16 +4,26 @@ name: Build SamOverlay IPA
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: samoverlay-build
+  cancel-in-progress: true
+
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-15-intel
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
 
       - name: Generate project
         run: xcodegen generate
@@ -26,16 +36,20 @@ jobs:
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGNING_ALLOWED=NO \
+            build
 
       - name: Package IPA
         run: |
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/SamOverlay.app Payload/
-          zip -r SamOverlay.ipa Payload
+          ditto -c -k --sequesterRsrc --keepParent Payload SamOverlay.zip
+          mv SamOverlay.zip SamOverlay.ipa
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
           name: SamOverlay-IPA
           path: SamOverlay.ipa
+          compression-level: 0
+          retention-days: 3
